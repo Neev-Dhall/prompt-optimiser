@@ -9,6 +9,7 @@ let lastPrompt = "";
 let lastRoute = null;
 const DEFAULTS = {
   google: { model: "gemini-3.5-flash-lite", stronger: "gemini-4-helium | best quality, about 20 requests a day" },
+  groq: { model: "openai/gpt-oss-120b", stronger: "" },
 };
 
 function fill(select, items, groupKey) {

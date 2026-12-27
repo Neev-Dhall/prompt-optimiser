@@ -56,7 +56,10 @@ def show(d):
     else:
         print("  ERROR:", json.dumps(d)[:400])
 
+PAUSE = float(os.environ.get("PAUSE", "0"))  # seconds between requests, for tight per-minute limits
+
 for name, target, use, raw in CASES:
+    time.sleep(PAUSE)
     base = {"prompt": raw, "target": target, "use_case": use, "engine": {"provider": provider, "model": model, "stronger": stronger}}
     t = time.time(); code, d = call(base)
     print(f"\n===== {name} -> {target} / {use}  [{code}, {time.time()-t:.1f}s]\nRAW: {raw}")
@@ -64,6 +67,7 @@ for name, target, use, raw in CASES:
     if d.get("type") == "questions":
         answers = [{"question": q["text"], "answer": (q["options"] or [""])[0]} for q in d["questions"]]
         follow = {"route": d["route"]["model"]} if d.get("route", {}).get("handed_off") else {}
+        time.sleep(PAUSE)
         t = time.time(); code, d = call({**base, "answers": answers, **follow})
         print(f"  --- after answering with first option [{code}, {time.time()-t:.1f}s]")
         show(d)

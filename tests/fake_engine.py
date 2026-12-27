@@ -4,6 +4,7 @@ It asks one question when the prompt is short and has no answers yet,
 otherwise it returns a canned result. It is not a model.
 """
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 app = FastAPI()
 calls: list[dict] = []
@@ -21,6 +22,14 @@ async def chat(request: Request):
     calls.append(body)
     headers.append(request.headers.get("authorization"))
     system, user = body["messages"][0]["content"], body["messages"][1]["content"]
+    if body["model"] == "broken":
+        return JSONResponse({"error": {"message": "quota exceeded"}}, status_code=429)
+    if "<triage>" in system:
+        strong = "broken" if "- broken" in system else "STRONG-1"
+        text = (f"<triage><count>4</count><rating>hard</rating><model>{strong}</model><reason>Many exceptions.</reason></triage>"
+                if "HARD" in user else
+                "<triage><count>0</count><rating>simple</rating><model>fake-1</model><reason>One task.</reason></triage>")
+        return {"choices": [{"message": {"role": "assistant", "content": text}}]}
     if "Form A" in system and "When to ask" in system and "<answers>" not in user:
         text = ("<questions><question><text>Who is this for?</text><why>Sets tone &amp; depth.</why>"
                 "<option>Beginners</option><option>Experts</option></question></questions>")

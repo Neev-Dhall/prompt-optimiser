@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import engine
-from .optimiser import ParseError, build_system, build_user, parse_reply
+from .optimiser import ParseError, build_system, build_triage, build_user, parse_reply, parse_triage
 from .profiles import TARGETS, USE_CASES, target_list
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -19,10 +19,17 @@ class Answer(BaseModel):
     answer: str = Field(default="", max_length=4000)
 
 
+class StrongerModel(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=300)
+
+
 class EngineConfig(BaseModel):
     provider: str
     model: str = ""
     base_url: str | None = None
+    # Models a hard prompt may be handed to (same provider and key).
+    stronger: list[StrongerModel] = Field(default_factory=list, max_length=4)
 
 
 class OptimiseRequest(BaseModel):
@@ -34,6 +41,8 @@ class OptimiseRequest(BaseModel):
     previous: str | None = Field(default=None, max_length=60000)
     feedback: str | None = Field(default=None, max_length=4000)
     engine: EngineConfig
+    # Set on follow-ups so the model that started the job finishes it.
+    route: str | None = Field(default=None, max_length=200)
 
 
 def _error(message: str, status: int):
@@ -74,14 +83,44 @@ async def optimise(req: OptimiseRequest, x_engine_key: str | None = Header(defau
     allow_questions = req.allow_questions and not req.answers and not req.feedback
     system = build_system(req.target, req.use_case, allow_questions)
     user = build_user(req.prompt, [a.model_dump() for a in req.answers] if req.answers else None, req.previous, req.feedback)
-    try:
+    eng = req.engine
+    stronger = [m.model_dump() for m in eng.stronger if m.model != eng.model]
+    ids = [m["model"] for m in stronger]
+
+    async def edit(model: str) -> dict:
         for attempt in range(2):
-            reply = await engine.complete(req.engine.provider, req.engine.model, system, user, x_engine_key, req.engine.base_url)
+            reply = await engine.complete(eng.provider, model, system, user, x_engine_key, eng.base_url)
             try:
                 return parse_reply(reply, allow_questions)
-            except ParseError as e:
+            except ParseError:
                 if attempt == 1:
-                    return _error(str(e) + " Try again or pick a stronger engine model.", 502)
+                    raise
+
+    try:
+        route = {"model": eng.model, "handed_off": False, "rating": "", "reason": "", "note": ""}
+        if req.route in ids:
+            route.update(model=req.route, handed_off=True, reason="It handled the earlier step.")
+        elif ids:
+            # The first model reads the prompt and decides who edits it.
+            verdict = await engine.complete(
+                eng.provider, eng.model, build_triage(req.use_case, eng.model, stronger), user, x_engine_key, eng.base_url
+            )
+            route.update(parse_triage(verdict, eng.model, ids))
+        if route["handed_off"]:
+            try:
+                return {**await edit(route["model"]), "route": route}
+            except (engine.EngineError, ParseError) as e:
+                if isinstance(e, engine.EngineError) and e.status == 400:
+                    raise
+                # The stronger model is out of allowance, down or garbled: the first model does the job.
+                why = "it has no allowance left right now" if " 429" in str(e) else str(e).split("\n")[0][:200]
+                route.update(
+                    note=f"Rated hard and sent to {route['model']}, but that failed ({why}), so {eng.model} wrote this.",
+                    model=eng.model, handed_off=False,
+                )
+        return {**await edit(eng.model), "route": route}
+    except ParseError as e:
+        return _error(str(e) + " Try again or pick a stronger engine model.", 502)
     except engine.EngineError as e:
         return _error(str(e), e.status)
 

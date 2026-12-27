@@ -6,6 +6,10 @@ const store = {
 let config = null;
 let pendingQuestions = [];
 let lastPrompt = "";
+let lastRoute = null;
+const DEFAULTS = {
+  google: { model: "gemini-3.5-flash-lite", stronger: "gemini-4-helium | best quality, about 20 requests a day" },
+};
 
 function fill(select, items, groupKey) {
   select.innerHTML = "";
@@ -21,7 +25,11 @@ function fill(select, items, groupKey) {
 
 function engine() {
   const provider = $("provider").value;
-  return { provider, model: $("engineModel").value.trim(), base_url: $("baseUrl").value.trim() || null };
+  const stronger = $("stronger").value.split("\n").map((l) => {
+    const [model, ...note] = l.split("|");
+    return { model: model.trim(), note: note.join("|").trim() };
+  }).filter((m) => m.model).slice(0, 4);
+  return { provider, model: $("engineModel").value.trim(), base_url: $("baseUrl").value.trim() || null, stronger };
 }
 function keyFor(provider) { return store.get("key." + provider, ""); }
 function headers() {
@@ -44,7 +52,8 @@ function syncSettings() {
 function loadProviderFields() {
   const id = $("provider").value;
   $("apiKey").value = keyFor(id);
-  $("engineModel").value = store.get("model." + id, "");
+  $("engineModel").value = store.get("model." + id, DEFAULTS[id]?.model ?? "");
+  $("stronger").value = store.get("stronger." + id, DEFAULTS[id]?.stronger ?? "");
   $("baseUrl").value = store.get("base", "");
   $("modelList").innerHTML = "";
   $("settingsMsg").textContent = "";
@@ -79,13 +88,24 @@ async function run(extra = {}) {
       prompt: raw, target: $("target").value, use_case: $("useCase").value,
       allow_questions: $("allowQ").checked, engine: engine(), ...extra,
     });
+    lastRoute = data.route;
     data.type === "questions" ? renderQuestions(data.questions) : renderResult(data);
   } catch (e) { showError(e.message); }
   finally { busy(false); }
 }
 
+function routeText(r, verb) {
+  if (!r) return "";
+  if (r.note) return r.note;
+  if (r.handed_off) return `${verb} by ${r.model}. Handed off because: ${r.reason}`;
+  return `${verb} by ${r.model}.` + (r.rating ? ` Rated ${r.rating}: ${r.reason}` : "");
+}
+// Follow-ups go back to the stronger model that took the job.
+function followUp() { return lastRoute?.handed_off ? { route: lastRoute.model } : {}; }
+
 function renderQuestions(questions) {
   pendingQuestions = questions;
+  $("qRoute").textContent = lastRoute?.handed_off ? routeText(lastRoute, "Asked") : "";
   $("result").hidden = true;
   const list = $("qList");
   list.innerHTML = "";
@@ -126,6 +146,7 @@ function renderResult(r) {
   $("singleCopy").hidden = !!r.system_prompt;
   $("sysOut").textContent = r.system_prompt || "";
   $("out").textContent = r.prompt;
+  $("route").textContent = routeText(r.route, "Written");
   $("assumeWrap").hidden = !r.assumptions.length; list($("assume"), r.assumptions);
   $("changesWrap").hidden = !r.changes.length; list($("changes"), r.changes);
   $("feedback").value = "";
@@ -159,6 +180,7 @@ async function init() {
   $("provider").onchange = () => { store.set("provider", $("provider").value); loadProviderFields(); };
   $("apiKey").oninput = () => { store.set("key." + $("provider").value, $("apiKey").value.trim()); syncSettings(); };
   $("engineModel").oninput = () => { store.set("model." + $("provider").value, $("engineModel").value.trim()); syncSettings(); };
+  $("stronger").oninput = () => store.set("stronger." + $("provider").value, $("stronger").value);
   $("baseUrl").oninput = () => { store.set("base", $("baseUrl").value.trim()); syncSettings(); };
   $("settingsBtn").onclick = () => $("settings").showModal();
   $("loadModels").onclick = async () => {
@@ -172,12 +194,12 @@ async function init() {
   };
   $("go").onclick = () => run();
   $("raw").onkeydown = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run(); };
-  $("answerQ").onclick = () => run({ answers: answers(false) });
-  $("skipQ").onclick = () => run({ answers: answers(true) });
+  $("answerQ").onclick = () => run({ answers: answers(false), ...followUp() });
+  $("skipQ").onclick = () => run({ answers: answers(true), ...followUp() });
   $("refine").onclick = () => {
     const fb = $("feedback").value.trim();
     if (!fb) return $("feedback").focus();
-    run({ previous: lastPrompt, feedback: fb });
+    run({ previous: lastPrompt, feedback: fb, ...followUp() });
   };
   $("feedback").onkeydown = (e) => { if (e.key === "Enter") $("refine").click(); };
   document.querySelectorAll(".copy").forEach((b) => b.onclick = async () => {

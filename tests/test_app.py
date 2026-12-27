@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from app import engine
 from app.main import app
-from app.optimiser import ParseError, build_system, build_user, parse_reply
+from app.optimiser import ParseError, build_system, build_user, parse_reply, parse_triage
 from app.profiles import TARGETS, USE_CASES
 from tests import fake_engine
 
@@ -100,3 +100,44 @@ def test_models_endpoint_and_errors():
 def test_key_is_forwarded_to_the_engine():
     client.post("/api/optimise", json={"prompt": "x", "target": "generic", "engine": ENGINE}, headers={"X-Engine-Key": "k-123"})
     assert fake_engine.headers[-1] == "Bearer k-123"
+
+
+STRONG = {**ENGINE, "stronger": [{"model": "strong-1", "note": "best, 20 a day"}]}
+
+
+def test_easy_prompt_stays_with_first_model():
+    r = post(engine=STRONG, allow_questions=False).json()
+    assert r["type"] == "result" and r["route"]["model"] == "fake-1" and not r["route"]["handed_off"]
+    assert "strong-1: best, 20 a day" in fake_engine.calls[0]["messages"][0]["content"]
+    assert [c["model"] for c in fake_engine.calls] == ["fake-1", "fake-1"]
+
+
+def test_hard_prompt_is_handed_off_and_follow_ups_stay_with_that_model():
+    r = post(engine=STRONG, prompt="HARD one").json()
+    assert r["type"] == "questions" and r["route"]["model"] == "strong-1" and r["route"]["handed_off"]
+    assert r["route"]["reason"] == "Many exceptions."
+    assert [c["model"] for c in fake_engine.calls] == ["fake-1", "strong-1"]
+    fake_engine.calls.clear()
+    r = post(engine=STRONG, prompt="HARD one", route="strong-1", answers=[{"question": "q", "answer": "a"}]).json()
+    assert r["type"] == "result" and [c["model"] for c in fake_engine.calls] == ["strong-1"]
+
+
+def test_failed_handoff_falls_back_to_first_model_and_says_so():
+    eng = {**ENGINE, "stronger": [{"model": "broken"}]}
+    r = post(engine=eng, prompt="HARD one", allow_questions=False).json()
+    assert r["type"] == "result" and r["route"]["model"] == "fake-1" and not r["route"]["handed_off"]
+    assert "broken" in r["route"]["note"] and "no allowance left" in r["route"]["note"]
+
+
+def test_no_stronger_models_means_no_triage_call():
+    r = post(prompt="HARD one", allow_questions=False).json()
+    assert len(fake_engine.calls) == 1 and not r["route"]["handed_off"]
+
+
+def test_triage_parsing_is_conservative():
+    hard = "<triage><rating>Hard</rating><model>`S1`</model><reason>r</reason></triage>"
+    assert parse_triage(hard, "f", ["s1", "s2"])["model"] == "s1"
+    assert parse_triage(hard.replace("`S1`", "nonsense"), "f", ["s1"])["model"] == "s1"
+    assert not parse_triage(hard.replace("`S1`", "f"), "f", ["s1"])["handed_off"]
+    assert not parse_triage(hard.replace("Hard", "moderate"), "f", ["s1"])["handed_off"]
+    assert not parse_triage("no idea", "f", ["s1"])["handed_off"]

@@ -33,6 +33,7 @@
 
   <section id="questions" class="panel" hidden aria-labelledby="qH">
     <h2 id="qH">A few questions first</h2>
+    <p id="qRoute" class="muted"></p>
     <div id="qList"></div>
     <div class="row end">
       <button id="skipQ" class="ghost" type="button">Skip, use best guesses</button>
@@ -49,6 +50,7 @@
     </div>
     <div id="singleCopy" class="row end"><button class="ghost copy" data-for="out" type="button">Copy</button></div>
     <pre id="out" class="out"></pre>
+    <p id="route" class="muted"></p>
     <div id="assumeWrap" hidden><h3>Guesses I made</h3><ul id="assume"></ul></div>
     <details id="changesWrap" hidden><summary>What changed</summary><ul id="changes"></ul></details>
     <div class="row refine">
@@ -66,10 +68,14 @@
     <label id="baseWrap" hidden>Base URL <input id="baseUrl" type="url" placeholder="http://localhost:11434/v1"></label>
     <label>API key <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key"></label>
     <p id="serverKeyNote" class="muted" hidden>A key for this provider is already set on the server, so this can stay empty.</p>
-    <label>Engine model
+    <label>First model (fast, reads every prompt)
       <span class="row"><input id="engineModel" type="text" list="modelList" placeholder="Model ID"><button id="loadModels" class="ghost" type="button">Load list</button></span>
       <datalist id="modelList"></datalist>
     </label>
+    <label>Stronger models for hard prompts (optional)
+      <textarea id="stronger" rows="3" placeholder="one per line: model-id | when to use it"></textarea>
+    </label>
+    <p class="muted">The first model judges each prompt and hands hard ones to a model listed here, choosing by your notes. Leave empty to always use the first model.</p>
     <p id="settingsMsg" class="muted" role="status"></p>
     <div class="row end"><button class="primary" value="close">Done</button></div>
   </form>

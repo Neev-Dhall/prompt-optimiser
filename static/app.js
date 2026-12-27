@@ -185,6 +185,8 @@ async function init() {
   $("baseUrl").oninput = () => { store.set("base", $("baseUrl").value.trim()); syncSettings(); };
   $("settingsBtn").onclick = () => $("settings").showModal();
   $("loadModels").onclick = async () => {
+    const p = config.providers.find((x) => x.id === $("provider").value);
+    if (!p.server_key && p.id !== "custom" && !$("apiKey").value.trim()) { $("settingsMsg").textContent = "Paste your key above first."; return; }
     $("settingsMsg").textContent = "Loading…";
     try {
       const { models } = await post("/api/models", engine());

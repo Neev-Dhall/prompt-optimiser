@@ -67,7 +67,7 @@ GENERIC = [
 TARGETS = {
     "claude-fable-5-2": ("Claude Fable 5.2", "Anthropic Claude", CLAUDE, [
         "On long multi-step tasks, say explicitly that the whole task should be finished before stopping.",
-        "For coding, say who owns the code and whether existing structure may be changed.",
+        "For coding, keep whatever the person said about what may or may not be changed. Do not add a permission or a restriction they did not give.",
     ]),
     "claude-opus-5-6": ("Claude Opus 5.6", "Anthropic Claude", CLAUDE, [
         "Ask for full detail explicitly when you want a long written deliverable; give a word limit when you want a short one.",

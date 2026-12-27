@@ -15,6 +15,18 @@
 <main>
   <section class="panel" aria-labelledby="inH">
     <h2 id="inH">Your rough prompt</h2>
+    <p class="muted">Type a prompt the way you'd say it, pick the AI model you'll use it with, and get back a clearer prompt for that model. It asks you a question only when something important is missing.</p>
+    <details class="example">
+      <summary>See an example</summary>
+      <h3>Rough</h3>
+      <pre>need a linkedin post about simplyesat, its my free site for esat prep, has mocks and timed practise and a diagnostic test, im a student who built it myself, dont make it sound cringe or salesy, short, end with the link simplyesat.com</pre>
+      <h3>Optimised</h3>
+      <pre>Write a LinkedIn post about SimplyEsat, my free site for ESAT prep. It has mocks, timed practice, and a diagnostic test. I am a student who built it myself.
+
+Keep it under 100 words. Plain and conversational tone, first person. No "thrilled to announce", no hashtags, no emojis, no exclamation marks. End with the link simplyesat.com.
+
+Why I built it: [one honest sentence]</pre>
+    </details>
     <textarea id="raw" rows="9" placeholder="Type it the way you'd say it. Messy is fine."></textarea>
     <div class="row">
       <label>Model you'll use it with
@@ -65,7 +77,8 @@
     <h2>Engine settings</h2>
     <p class="muted">The engine is the AI model that rewrites your prompt. It can differ from the model you'll use the prompt with. Your key is kept in this browser and sent only with your requests.</p>
     <label>Provider <select id="provider"></select></label>
-    <label id="baseWrap" hidden>Base URL <input id="baseUrl" type="url" placeholder="http://localhost:11434/v1"></label>
+    <label id="baseWrap" hidden>Base URL <input id="baseUrl" type="url" placeholder="https://your-server.example/v1">
+      <span class="muted">Requests go through this site's server, so the address must be reachable from the internet. A localhost address (such as Ollama's) only works if you run this app on your own computer.</span></label>
     <label>API key <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key"></label>
     <p id="serverKeyNote" class="muted" hidden>A key for this provider is already set on the server, so this can stay empty.</p>
     <label>First model (fast, reads every prompt)
@@ -81,7 +94,6 @@
   </form>
 </dialog>
 
-<footer><a href="https://app.devin.ai/sessions/37ff6fac05844840b0deb3e4cb5f2589">Request changes</a></footer>
 <script src="/static/app.js"></script>
 </body>
 </html>

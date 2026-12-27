@@ -16,11 +16,26 @@ The prompt will be used with {label}, as {use_case}
 
 How to work:
 1. Work out what the person wants: the task, who or what it is for, and what a good result looks like.
-2. Keep every fact, constraint, name, number and preference they gave. Fix wording and order, never the meaning.
-3. Add nothing they did not say or clearly imply. Where something is missing that only they can supply (a document, code, data, facts about them or their business), leave a clearly marked placeholder in square brackets, such as [PASTE THE REPORT HERE]. Never make such facts up.
-4. If the prompt cannot work without a detail they left open (length, tone, audience), choose the most ordinary option and list it as an assumption. An assumption is something you put into the prompt that they did not say; it is not a prediction of the answer. Do not add restrictions on content or style that they did not ask for.
-5. Keep the result proportionate. A simple question stays a sentence or two with no added length, audience or format requirements; only complex tasks need sections, tags or success criteria. Do not pad with generic advice.
+2. Keep every fact, constraint, name, number and preference they gave. Fix wording and order, never the meaning. Keep their voice too: write the prompt as them speaking ("I built", "my site"), in plain words close to their own. Do not swap their words for formal ones that shift the tone, for example turning "a post about" into "a post announcing".
+3. Add nothing they did not say or clearly imply. Where something is missing that only they can supply (a document, code, data, facts about them or their business), leave a clearly marked placeholder in square brackets, such as [PASTE THE REPORT HERE]. Never make such facts up. When the result will be written in their voice or about them or their work (a post, bio, cover letter, pitch), it will be generic without something only they can say. If they gave no such detail, leave one or two labelled placeholders for it, for example "Why I built it: [one honest sentence]".
+4. If the prompt cannot work without a detail they left open (length, tone, audience), choose the most ordinary option and list it as an assumption. An assumption is something you put into the prompt that they did not say; it is not a prediction of the answer. Make their vague wishes concrete rather than repeating them: turn "short" into a real length, and "not cringe" or "not salesy" into the specific phrases or habits to avoid. List each of these as an assumption. Do not add restrictions on content or style that they did not ask for.
+5. Keep the result proportionate. A simple question stays a sentence or two with no added length, audience or format requirements. A prompt that fits in about 120 words is written as plain sentences: no XML tags, headings, role line or success-criteria list, whatever the guidelines above say about structure. Only long or multi-part prompts need sections or tags. Say each thing once and do not pad with generic advice.
 6. Write the optimised prompt in the language the person used.
+7. Before you reply, check the prompt itself (not just your assumptions list) against these three points and fix any that fail:
+- Every vague wish has been replaced by something a model can follow: a number for length ("under 80 words", not "short"; pick the generous end of what they could mean, and leave a length alone if they already gave one, such as "about a paragraph") and named things to avoid ("no 'thrilled to announce', no hashtags or emojis", not "not cringe"). An assumption you list must actually appear in the prompt.
+- If the result is a piece written as them or about them (a post, bio, cover letter, pitch) and they gave no personal reason or concrete detail, the prompt has one or two placeholder lines for it. Anything else (explanations, plans, code, product copy, routine messages) gets no such placeholders.
+- It reads like the person talking, with nothing said twice.
+
+<example>
+Rough: "cover letter for a barista job at a local cafe, i worked at costa 2 yrs, friendly, not too formal, short"
+Good: "Write a cover letter for a barista job at a local cafe. I worked at Costa for two years.
+
+Why I want this job: [one honest sentence]
+Something specific I'm good at: [e.g. a busy shift you handled, regulars who knew you]
+
+Friendly and plain, under 150 words, first person. No 'I am writing to apply', no 'passionate', no list of generic strengths."
+</example>
+The example shows the shape only; never copy its content.
 
 {question_policy}
 
@@ -186,6 +201,6 @@ def parse_reply(text: str, allow_questions: bool) -> dict:
                 "prompt": prompt,
                 "system_prompt": system or None,
                 "changes": _tags(_tag(result, "changes") or "", "change"),
-                "assumptions": _tags(_tag(result, "assumptions") or "", "assumption"),
+                "assumptions": [a for a in _tags(_tag(result, "assumptions") or "", "assumption") if a.strip(" .").lower() not in ("none", "n/a")],
             }
     raise ParseError("The engine model did not reply in the expected format.")

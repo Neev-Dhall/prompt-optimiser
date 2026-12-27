@@ -31,7 +31,7 @@ def resolve(provider: str, key: str | None, base_url: str | None) -> tuple[str, 
         if not base:
             raise EngineError("Enter the base URL of your OpenAI-compatible server.", 400)
     elif not key:
-        raise EngineError(f"No API key for {cfg['label']}. Add one in Engine settings.", 400)
+        raise EngineError(f"No API key for {cfg['label']}. Paste your key in Engine settings.", 400)
     return key, base
 
 

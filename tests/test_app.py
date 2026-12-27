@@ -61,6 +61,11 @@ def test_parse_questions_and_result():
     assert r["prompt"] == "Do <b>x</b>\n1 < 2" and r["changes"] == ["c"] and r["assumptions"] == [] and r["system_prompt"] is None
 
 
+def test_parse_keeps_inner_prompt_tags_and_drops_duplicate_system():
+    r = parse_reply("<result><system_prompt>S <prompt>x</prompt> end</system_prompt><prompt>S <prompt>x</prompt> end</prompt></result>", False)
+    assert r["prompt"] == "S <prompt>x</prompt> end" and r["system_prompt"] is None
+
+
 def test_parse_handles_truncation_and_rejects_garbage():
     assert parse_reply("<result><prompt>cut off here", False)["prompt"] == "cut off here"
     with pytest.raises(ParseError):

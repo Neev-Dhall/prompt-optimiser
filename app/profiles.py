@@ -7,7 +7,7 @@ guarantees; re-check them when a new model generation ships.
 
 UNIVERSAL = [
     "State the task, the audience or purpose, the output format, length and constraints explicitly.",
-    "Explain why a constraint exists when the reason is known, so the model can generalise from it.",
+    "Keep the reason for a constraint when the person gave one, so the model can generalise from it. Never invent a reason.",
     "Say what to do rather than what not to do.",
     "Use numbered steps only when order or completeness matters.",
     "Separate instructions from pasted material (documents, data, code) with clear delimiters.",
@@ -113,7 +113,7 @@ TARGETS = {
 USE_CASES = {
     "chat": "a single message pasted into a chat window. Produce one self-contained prompt and no system prompt.",
     "system": "a system prompt (developer message) for an application, reused across many user inputs. Produce a system prompt, and mark where the per-request input goes.",
-    "agent": "a task brief for a coding or tool-using agent. Cover the goal, scope and what must not be touched, how to verify the work, and when to stop or ask.",
+    "agent": "a task brief for a coding or tool-using agent. Cover the goal, scope and what must not be touched, how to verify the work, and when to stop or ask. The agent already has the code and its tools, so do not add a placeholder for pasting code.",
 }
 
 

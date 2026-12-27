@@ -17,9 +17,10 @@ The prompt will be used with {label}, as {use_case}
 How to work:
 1. Work out what the person wants: the task, who or what it is for, and what a good result looks like.
 2. Keep every fact, constraint, name, number and preference they gave. Fix wording and order, never the meaning.
-3. Add nothing they did not say or clearly imply. Where material is missing that only they can supply (a document, code, data), leave a clearly marked placeholder in square brackets, such as [PASTE THE REPORT HERE].
-4. Keep the result proportionate. A simple request stays a short prompt; only complex tasks need sections and tags. Do not pad with generic advice.
-5. Write the optimised prompt in the language the person used.
+3. Add nothing they did not say or clearly imply. Where something is missing that only they can supply (a document, code, data, facts about them or their business), leave a clearly marked placeholder in square brackets, such as [PASTE THE REPORT HERE]. Never make such facts up.
+4. If the prompt cannot work without a detail they left open (length, tone, audience), choose the most ordinary option and list it as an assumption. An assumption is something you put into the prompt that they did not say; it is not a prediction of the answer. Do not add restrictions on content or style that they did not ask for.
+5. Keep the result proportionate. A simple question stays a sentence or two with no added length, audience or format requirements; only complex tasks need sections, tags or success criteria. Do not pad with generic advice.
+6. Write the optimised prompt in the language the person used.
 
 {question_policy}
 
@@ -39,7 +40,6 @@ Form A, when you need answers first:
 
 Form B, the finished prompt:
 <result>
-<system_prompt>Only for system-prompt use; otherwise leave this tag out</system_prompt>
 <prompt>The optimised prompt, ready to paste</prompt>
 <changes>
 <change>One short sentence per meaningful change you made and why</change>
@@ -49,7 +49,7 @@ Form B, the finished prompt:
 </assumptions>
 </result>"""
 
-ASK_POLICY = """When to ask: ask only if the answer would change the prompt in a way you cannot safely guess, such as an unclear goal, an unknown audience, or two readings that lead to different results. Ask at most {n} questions, most important first, each answerable in a few words, with two to four likely options where that helps. If the prompt is clear enough, do not ask; go straight to Form B and list your guesses as assumptions."""
+ASK_POLICY = """When to ask: ask only if the answer would change the prompt in a way you cannot safely guess, such as an unclear goal, an unknown audience, or two readings that lead to different results. Ask at most {n} questions, most important first, each answerable in a few words, Give two to four options only when the answer is a choice between a few known possibilities (which page, what tone); for an open question about the person's own facts (what does your business do?) give no options so they type the answer. If the prompt is clear enough, do not ask; go straight to Form B and list your guesses as assumptions."""
 
 NO_ASK_POLICY = """Do not ask questions. Use Form B. Where the prompt is unclear, choose the most likely reading and record it as an assumption."""
 
@@ -117,12 +117,18 @@ def parse_reply(text: str, allow_questions: bool) -> dict:
             return {"type": "questions", "questions": questions}
 
     if result:
-        prompt = _tag(result, "prompt")
+        # Greedy, because the optimised prompt may itself contain a </prompt> tag.
+        system = _tag(result, "system_prompt")
+        body = re.sub(r"<system_prompt>.*</system_prompt>", "", result, flags=re.S)
+        body = re.split(r"<changes>|<assumptions>", body)[0]
+        m = re.search(r"<prompt>(.*)</prompt>", body, re.S)
+        prompt = m.group(1).strip() if m else None
         if prompt is None:
-            m = re.search(r"<prompt>(.*)", result, re.S)
+            m = re.search(r"<prompt>(.*)", body, re.S)
             prompt = m.group(1).strip() if m else None
         if prompt:
-            system = _tag(result, "system_prompt")
+            if system and system.strip() == prompt:
+                system = None
             return {
                 "type": "result",
                 "prompt": prompt,

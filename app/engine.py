@@ -11,7 +11,7 @@ PROVIDERS = {
     "openrouter": {"label": "OpenRouter", "env": "OPENROUTER_API_KEY", "base": "https://openrouter.ai/api/v1"},
     "custom": {"label": "Custom (OpenAI-compatible, e.g. Ollama)", "env": "CUSTOM_API_KEY", "base": ""},
 }
-TIMEOUT = httpx.Timeout(120.0, connect=10.0)
+TIMEOUT = httpx.Timeout(90.0, connect=10.0)
 
 
 class EngineError(Exception):
@@ -58,8 +58,13 @@ async def list_models(provider: str, key: str | None, base_url: str | None) -> l
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         try:
             resp = await client.get(f"{base}/models", headers=_headers(provider, key), params={"limit": 200} if provider == "anthropic" else None)
+        except httpx.TimeoutException as e:
+            raise EngineError(
+                f"{PROVIDERS[provider]['label']} did not answer in time. "
+                "The model may be overloaded; try again or pick another engine model."
+            ) from e
         except httpx.HTTPError as e:
-            raise EngineError(f"Could not reach {PROVIDERS[provider]['label']}: {e}") from e
+            raise EngineError(f"Could not reach {PROVIDERS[provider]['label']}: {e or type(e).__name__}") from e
     if resp.status_code >= 400:
         _raise(resp, provider)
     data = resp.json()
@@ -89,8 +94,13 @@ async def complete(provider: str, model: str, system: str, user: str, key: str |
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         try:
             resp = await client.post(url, headers=headers, json=payload)
+        except httpx.TimeoutException as e:
+            raise EngineError(
+                f"{PROVIDERS[provider]['label']} did not answer in time. "
+                "The model may be overloaded; try again or pick another engine model."
+            ) from e
         except httpx.HTTPError as e:
-            raise EngineError(f"Could not reach {PROVIDERS[provider]['label']}: {e}") from e
+            raise EngineError(f"Could not reach {PROVIDERS[provider]['label']}: {e or type(e).__name__}") from e
     if resp.status_code >= 400:
         _raise(resp, provider)
     data = resp.json()

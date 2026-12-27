@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import engine
-from .optimiser import ParseError, build_system, build_triage, build_user, parse_reply, parse_triage
+from .optimiser import ParseError, build_system, build_triage, build_user, is_cosmetic, parse_reply, parse_triage
 from .profiles import TARGETS, USE_CASES, target_list
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -81,7 +81,8 @@ async def optimise(req: OptimiseRequest, x_engine_key: str | None = Header(defau
         return _error("Unknown use case.", 400)
     # Once the person has answered or asked for a revision, never ask again.
     allow_questions = req.allow_questions and not req.answers and not req.feedback
-    system = build_system(req.target, req.use_case, allow_questions)
+    fresh = not req.answers and not req.feedback
+    system = build_system(req.target, req.use_case, allow_questions, allow_unchanged=fresh)
     user = build_user(req.prompt, [a.model_dump() for a in req.answers] if req.answers else None, req.previous, req.feedback)
     eng = req.engine
     stronger = [m.model_dump() for m in eng.stronger if m.model != eng.model]
@@ -91,10 +92,20 @@ async def optimise(req: OptimiseRequest, x_engine_key: str | None = Header(defau
         for attempt in range(2):
             reply = await engine.complete(eng.provider, model, system, user, x_engine_key, eng.base_url)
             try:
-                return parse_reply(reply, allow_questions)
+                out = parse_reply(reply, allow_questions)
             except ParseError:
                 if attempt == 1:
                     raise
+                continue
+            if out["type"] == "unchanged":
+                # Already clear: hand the person's own words back rather than a reworded copy.
+                return {"type": "result", "prompt": req.prompt.strip(), "system_prompt": None, "changes": [],
+                        "assumptions": [], "unchanged": True, "unchanged_reason": out["reason"]}
+            if out["type"] == "result" and fresh and req.use_case == "chat" and is_cosmetic(out):
+                # The edit only reworded it, which does not change the answer: keep the person's own words.
+                out.update(prompt=req.prompt.strip(), changes=[], assumptions=[], unchanged=True,
+                           unchanged_reason="The editor found nothing to add.")
+            return out
 
     try:
         route = {"model": eng.model, "handed_off": False, "rating": "", "reason": "", "note": ""}
@@ -115,7 +126,7 @@ async def optimise(req: OptimiseRequest, x_engine_key: str | None = Header(defau
                 # The stronger model is out of allowance, down or garbled: the first model does the job.
                 why = "it has no allowance left right now" if " 429" in str(e) else str(e).split("\n")[0][:200]
                 route.update(
-                    note=f"Rated hard and sent to {route['model']}, but that failed ({why}), so {eng.model} wrote this.",
+                    note=f"Rated {route['rating']} and sent to {route['model']}, but that failed ({why}), so {eng.model} wrote this.",
                     model=eng.model, handed_off=False,
                 )
         return {**await edit(eng.model), "route": route}

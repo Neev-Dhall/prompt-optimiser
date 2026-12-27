@@ -147,7 +147,9 @@ function renderResult(r) {
   $("singleCopy").hidden = !!r.system_prompt;
   $("sysOut").textContent = r.system_prompt || "";
   $("out").textContent = r.prompt;
-  $("route").textContent = routeText(r.route, "Written");
+  $("route").textContent = r.unchanged
+    ? "Already clear, so it is returned as you wrote it. " + (r.unchanged_reason || "") + " Use the box below if you still want it changed."
+    : routeText(r.route, "Written");
   $("assumeWrap").hidden = !r.assumptions.length; list($("assume"), r.assumptions);
   $("changesWrap").hidden = !r.changes.length; list($("changes"), r.changes);
   $("feedback").value = "";

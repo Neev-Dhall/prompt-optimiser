@@ -30,7 +30,13 @@ async def chat(request: Request):
                 if "HARD" in user else
                 "<triage><count>0</count><rating>simple</rating><model>fake-1</model><reason>One task.</reason></triage>")
         return {"choices": [{"message": {"role": "assistant", "content": text}}]}
-    if "Form A" in system and "When to ask" in system and "<answers>" not in user:
+    if "ALREADY CLEAR" in user and "Form C" in system:
+        text = "<unchanged><reason>Task and limits are stated.</reason></unchanged>"
+        return {"choices": [{"message": {"role": "assistant", "content": text}}]}
+    if "REWORD ME" in user:
+        text = "<result><prompt>Reworded.</prompt><changes><change>Tidied.</change></changes><assumptions></assumptions></result>"
+        return {"choices": [{"message": {"role": "assistant", "content": text}}]}
+    if "Form A" in system and "when to ask" in system and "<answers>" not in user:
         text = ("<questions><question><text>Who is this for?</text><why>Sets tone &amp; depth.</why>"
                 "<option>Beginners</option><option>Experts</option></question></questions>")
     else:

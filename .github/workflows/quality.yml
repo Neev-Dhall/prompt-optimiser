@@ -1,0 +1,35 @@
+name: Blind quality check
+on:
+  schedule:
+    - cron: "17 9 * * *"   # daily, after the Gemini free allowance resets at 08:00 UK time
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run rough and optimised prompts through the same model and judge blind
+        env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GROQ_KEY: ${{ secrets.GROQ_KEY }}
+          OUT_DIR: ${{ runner.temp }}/run
+        run: |
+          uvicorn app.main:app --port 8790 &
+          sleep 5
+          python scripts/blind_compare.py "$(date -u +%F)" all | tee "$RUNNER_TEMP/log.txt"
+          tail -1 "$RUNNER_TEMP/log.txt" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p results
+          echo "$(date -u +%F) $(git rev-parse --short HEAD) $(tail -1 "$RUNNER_TEMP/log.txt")" >> results/history.txt
+          cp "$OUT_DIR"/cmp_*.json results/latest.json
+      - name: Save the score
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results && git commit -m "Quality check $(date -u +%F)" && git push

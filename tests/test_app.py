@@ -45,7 +45,7 @@ def test_family_rules_differ():
 
 
 def test_question_policy_switches():
-    assert "When to ask" in build_system("generic", "chat", True)
+    assert "when to ask" in build_system("generic", "chat", True)
     assert "Do not ask questions" in build_system("generic", "chat", False)
 
 
@@ -141,3 +141,22 @@ def test_triage_parsing_is_conservative():
     assert not parse_triage(hard.replace("`S1`", "f"), "f", ["s1"])["handed_off"]
     assert not parse_triage(hard.replace("Hard", "moderate"), "f", ["s1"])["handed_off"]
     assert not parse_triage("no idea", "f", ["s1"])["handed_off"]
+
+
+def test_clear_chat_prompt_comes_back_as_written():
+    r = post(prompt="  ALREADY CLEAR: list 3 primes ", allow_questions=False).json()
+    assert r["unchanged"] and r["prompt"] == "ALREADY CLEAR: list 3 primes" and not r["changes"]
+    # A system prompt is always edited, and so is a revision request.
+    assert "unchanged" not in post(prompt="ALREADY CLEAR", use_case="system", allow_questions=False).json()
+    assert "unchanged" not in post(prompt="ALREADY CLEAR", previous="x", feedback="shorter").json()
+
+
+def test_open_rating_is_handed_off_like_hard():
+    v = "<triage><rating>open</rating><model>s1</model><reason>r</reason></triage>"
+    assert parse_triage(v, "f", ["s1"])["handed_off"]
+
+
+def test_edit_that_only_rewords_gives_back_the_original():
+    r = post(prompt="REWORD ME pls", allow_questions=False).json()
+    assert r["unchanged"] and r["prompt"] == "REWORD ME pls"
+    assert post(prompt="REWORD ME pls", use_case="agent", allow_questions=False).json()["prompt"] == "Reworded."

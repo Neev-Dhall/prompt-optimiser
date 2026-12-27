@@ -171,7 +171,7 @@ async function init() {
   if (!$("target").value) $("target").selectedIndex = 0;
   $("useCase").value = store.get("useCase", "chat");
   const firstServer = config.providers.find((p) => p.server_key);
-  $("provider").value = store.get("provider", firstServer ? firstServer.id : "anthropic");
+  $("provider").value = store.get("provider", firstServer ? firstServer.id : "google");
   $("raw").value = store.get("raw", "");
   loadProviderFields();
 
